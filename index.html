@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#173c28" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Ahır Takip" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="icon.svg" />
+  <link rel="apple-touch-icon" href="icon.svg" />
+  <title>Ahır Takip Asistanı — Simental, Montofon ve Keçi Yönetimi</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Sol Menü (Masaüstü) -->
+    <aside class="sidebar" id="sidebar">
+      <div class="brand">
+        <div class="brand-logo" aria-hidden="true">🐄</div>
+        <div>
+          <div class="brand-title">Ahır Takip</div>
+          <div class="brand-sub">Sürü, Rasyon &amp; Sağlık</div>
+        </div>
+      </div>
+
+      <nav class="nav" aria-label="Ana menü">
+        <button class="nav-item active" data-tab="dashboard">
+          <span class="nav-icon">🏠</span>
+          <span>Genel Bakış</span>
+        </button>
+        <button class="nav-item" data-tab="animals">
+          <span class="nav-icon">🐮</span>
+          <span>Hayvanlarım</span>
+          <span class="nav-badge" id="badge-animals">11</span>
+        </button>
+        <button class="nav-item" data-tab="feeding">
+          <span class="nav-icon">🌾</span>
+          <span>Beslenme &amp; Süt</span>
+        </button>
+        <button class="nav-item" data-tab="vaccines">
+          <span class="nav-icon">💉</span>
+          <span>Aşı Takvimi</span>
+          <span class="nav-badge alert" id="badge-vaccines" hidden>0</span>
+        </button>
+        <button class="nav-item" data-tab="care">
+          <span class="nav-icon">✅</span>
+          <span>Günlük Bakım</span>
+          <span class="nav-badge subtle" id="badge-care">0%</span>
+        </button>
+        <button class="nav-item" data-tab="diseases">
+          <span class="nav-icon">🔎</span>
+          <span>Hastalık Arama</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <button class="btn btn-soft btn-block" id="btn-notify" title="Aşı zamanları için tarayıcı bildirimi aç">
+          🔔 Bildirimleri Aç
+        </button>
+        <div class="sidebar-actions">
+          <button class="btn btn-ghost btn-sm" id="btn-export" title="Verileri JSON olarak yedekle">Yedek Al</button>
+          <button class="btn btn-ghost btn-sm" id="btn-import" title="Yedekten geri yükle">Yükle</button>
+          <input type="file" id="input-import" accept=".json" hidden />
+        </div>
+        <button class="btn btn-link btn-sm" id="btn-reset">Varsayılana Sıfırla</button>
+        <div class="disclaimer-mini">
+          Ön bilgi amaçlıdır. Kesin teşhis, ilaç ve aşı uygulaması veteriner hekim onayına tabidir.
+        </div>
+      </div>
+    </aside>
+
+    <!-- Mobil Üst Çubuk -->
+    <header class="mobile-header no-print">
+      <button class="icon-btn" id="btn-menu" aria-label="Menüyü aç">☰</button>
+      <div class="mobile-title">🐄 Ahır Takip</div>
+      <div class="mobile-header-actions">
+        <button class="icon-btn" id="btn-mobile-add" aria-label="Hayvan ekle" title="Hayvan Ekle">＋</button>
+        <button class="icon-btn" id="btn-quick-search" aria-label="Hastalık ara">🔎</button>
+      </div>
+    </header>
+    <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+
+    <!-- Ana İçerik -->
+    <main class="main-content">
+      <!-- Üst Bilgi & Aşı Hatırlatma Banner'ı -->
+      <header class="topbar">
+        <div>
+          <h1 id="page-title">Genel Bakış</h1>
+          <p class="page-subtitle" id="page-subtitle">Bugünkü ahır özeti, yem ve süt planı, yaklaşan aşı hatırlatmaları</p>
+        </div>
+        <div class="topbar-right">
+          <span class="date-pill" id="today-date"></span>
+          <button class="btn btn-outline btn-sm no-print" id="btn-print" title="Aktif ekranı yazdır">🖨️ Yazdır</button>
+          <button class="btn btn-primary btn-sm no-print" id="btn-add-animal">+ Hayvan Ekle</button>
+        </div>
+      </header>
+
+      <!-- Canlı Aşı Hatırlatma Şeridi -->
+      <div id="reminder-banner" class="reminder-banner" hidden></div>
+
+      <!-- SEKME 1: GENEL BAKIŞ -->
+      <section class="tab-panel active" id="tab-dashboard">
+        <div class="stats-grid" id="dashboard-stats"></div>
+
+        <div class="dashboard-grid">
+          <div class="card">
+            <div class="card-header">
+              <h2>Sürü Dağılımı</h2>
+              <button class="btn btn-link btn-sm" data-goto="animals">Tümünü Gör →</button>
+            </div>
+            <div id="herd-breakdown" class="breakdown-list"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h2>Acil &amp; Yaklaşan Aşılar</h2>
+              <button class="btn btn-link btn-sm" data-goto="vaccines">Aşı Takvimi →</button>
+            </div>
+            <div id="dashboard-vaccines" class="compact-list"></div>
+          </div>
+        </div>
+
+        <div class="dashboard-grid">
+          <div class="card">
+            <div class="card-header">
+              <h2>Bugünün Günlük Yem &amp; Süt Özeti</h2>
+              <button class="btn btn-link btn-sm" data-goto="feeding">Detaylı Rasyon →</button>
+            </div>
+            <div id="dashboard-feeding"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h2>Bugünün Bakım İlerlemesi</h2>
+              <button class="btn btn-link btn-sm" data-goto="care">Bakım Listesi →</button>
+            </div>
+            <div id="dashboard-care"></div>
+          </div>
+        </div>
+
+        <div class="card quick-search-card">
+          <div class="quick-search-inner">
+            <div>
+              <h2>Bir Belirti veya Hastalık mı Fark Ettiniz?</h2>
+              <p class="muted">İshal, ateş, öksürük, şişkinlik, meme şişliği, topallık gibi belirtileri hemen arayıp ön bilgi ve ilk yardım adımlarını görün.</p>
+            </div>
+            <div class="quick-search-bar">
+              <input type="text" id="dashboard-search-input" placeholder="Örn: buzağı ishal, keçide dönme, meme şişliği..." />
+              <button class="btn btn-primary" id="dashboard-search-btn">Ara</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- SEKME 2: HAYVANLARIM -->
+      <section class="tab-panel" id="tab-animals">
+        <div class="filter-bar">
+          <div class="chip-group" id="animal-filters">
+            <button class="chip active" data-filter="all">Tümü</button>
+            <button class="chip" data-filter="Simental">Simental</button>
+            <button class="chip" data-filter="Montofon">Montofon</button>
+            <button class="chip" data-filter="keci">Keçi &amp; Oğlak</button>
+            <button class="chip" data-filter="yavru">Buzağı &amp; Oğlaklar</button>
+            <button class="chip" data-filter="yetiskin">Yetişkinler</button>
+          </div>
+          <div class="search-mini">
+            <input type="text" id="animal-search" placeholder="İsim veya küpe no ara..." />
+          </div>
+        </div>
+        <div class="cards-grid" id="animals-grid"></div>
+      </section>
+
+      <!-- SEKME 3: BESLENME & SÜT -->
+      <section class="tab-panel" id="tab-feeding">
+        <div class="subtabs" id="feeding-subtabs">
+          <button class="subtab active" data-sub="summary">Toplam Özet</button>
+          <button class="subtab" data-sub="cows">İnekler (Silaj &amp; Yem)</button>
+          <button class="subtab" data-sub="calves">Buzağı Süt Programı</button>
+          <button class="subtab" data-sub="goats">Keçi &amp; Oğlak</button>
+          <button class="subtab" data-sub="calculator">Hızlı Hesaplayıcı</button>
+        </div>
+
+        <div class="subpanel active" id="feed-summary"></div>
+        <div class="subpanel" id="feed-cows"></div>
+        <div class="subpanel" id="feed-calves"></div>
+        <div class="subpanel" id="feed-goats"></div>
+        <div class="subpanel" id="feed-calculator"></div>
+      </section>
+
+      <!-- SEKME 4: AŞI TAKVİMİ & HATIRLATICI -->
+      <section class="tab-panel" id="tab-vaccines">
+        <div class="stats-grid compact" id="vaccine-summary-stats"></div>
+
+        <div class="card toolbar-card no-print">
+          <div class="toolbar-row">
+            <div class="chip-group" id="vaccine-status-filters">
+              <button class="chip active" data-vfilter="all">Tümü</button>
+              <button class="chip" data-vfilter="overdue">Gecikenler</button>
+              <button class="chip" data-vfilter="upcoming">Yaklaşanlar</button>
+              <button class="chip" data-vfilter="scheduled">İleride</button>
+              <button class="chip" data-vfilter="done">Yapıldı</button>
+            </div>
+            <div class="toolbar-controls">
+              <label class="inline-label">
+                Uyarı süresi:
+                <select id="reminder-window">
+                  <option value="7">7 gün kala</option>
+                  <option value="14" selected>14 gün kala</option>
+                  <option value="30">30 gün kala</option>
+                </select>
+              </label>
+              <select id="vaccine-animal-filter">
+                <option value="all">Tüm Hayvanlar</option>
+              </select>
+              <button class="btn btn-soft btn-sm" id="btn-test-sound" title="Hatırlatma sesini test et">🔊 Ses Testi</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="subtabs" id="vaccine-subtabs">
+          <button class="subtab active" data-vsub="schedule">Hatırlatma Takvimi</button>
+          <button class="subtab" data-vsub="catalog">Aşı Bilgi Rehberi (Ne İşe Yarar / Doz)</button>
+        </div>
+
+        <div class="subpanel active" id="vaccine-schedule-panel"></div>
+        <div class="subpanel" id="vaccine-catalog-panel"></div>
+      </section>
+
+      <!-- SEKME 5: GÜNLÜK BAKIM -->
+      <section class="tab-panel" id="tab-care">
+        <div class="card care-progress-card">
+          <div class="care-progress-top">
+            <div>
+              <h2>Günlük Bakım Kontrol Listesi</h2>
+              <p class="muted" id="care-date-label"></p>
+            </div>
+            <div class="care-progress-actions">
+              <span class="progress-big" id="care-progress-text">0 / 0 (%0)</span>
+              <button class="btn btn-outline btn-sm no-print" id="btn-reset-care">Bugünü Temizle</button>
+            </div>
+          </div>
+          <div class="progress-bar"><div class="progress-fill" id="care-progress-bar"></div></div>
+        </div>
+
+        <div id="care-periods-container"></div>
+
+        <h2 class="section-title">Pratik Ahır Bakım Rehberi</h2>
+        <div class="cards-grid two-col" id="care-guide-grid"></div>
+      </section>
+
+      <!-- SEKME 6: HASTALIK ARAMA MOTORU -->
+      <section class="tab-panel" id="tab-diseases">
+        <div class="card search-hero">
+          <h2>Hastalık ve Belirti Arama Motoru</h2>
+          <p class="muted">Hayvanınızda gördüğünüz belirtiyi, hastalık adını veya durumu yazın. Türkçe karakter yazmasanız bile (örn. <em>isahl, oksuruk, sislik, ates</em>) sonuç bulur.</p>
+          <div class="search-hero-input">
+            <span class="search-icon">🔎</span>
+            <input type="text" id="disease-search-input" placeholder="Belirti veya hastalık yazın: ishal, öksürük, şişkinlik, meme şişliği, topallık, dönme..." autocomplete="off" />
+            <button class="btn btn-ghost btn-sm" id="disease-search-clear" hidden>Temizle</button>
+          </div>
+          <div class="symptom-chips" id="symptom-chips"></div>
+          <div class="filter-bar tight">
+            <div class="chip-group" id="disease-species-filters">
+              <button class="chip active" data-dspecies="all">Tümü</button>
+              <button class="chip" data-dspecies="sigir">Sığır / İnek</button>
+              <button class="chip" data-dspecies="buzagi">Buzağı</button>
+              <button class="chip" data-dspecies="keci">Keçi</button>
+              <button class="chip" data-dspecies="oglak">Oğlak</button>
+              <button class="chip danger-chip" data-dspecies="acil">🚨 Acil Durumlar</button>
+              <button class="chip warn-chip" data-dspecies="zoonoz">⚠️ İnsana Bulaşan</button>
+            </div>
+            <span class="muted small" id="disease-count-label"></span>
+          </div>
+        </div>
+
+        <div class="alert-box alert-info">
+          <strong>Önemli Veteriner Uyarısı:</strong> Bu arama motoru ön bilgi ve ilk yardım farkındalığı içindir. Ateş (&gt;39.5 °C), nefes darlığı, yatalaklık, kanlı akıntı, şişkinlik, yavru atma veya ani ölüm gibi durumlarda <strong>vakit kaybetmeden veteriner hekim</strong> (ve ihbarı mecburi hastalıklarda <strong>İl/İlçe Tarım Müdürlüğü</strong>) ile iletişime geçin.
+        </div>
+
+        <div class="cards-grid two-col" id="diseases-grid"></div>
+      </section>
+    </main>
+  </div>
+
+  <!-- MODAL: Hayvan Ekle / Düzenle -->
+  <div class="modal-backdrop" id="animal-modal" hidden>
+    <div class="modal">
+      <div class="modal-header">
+        <h2 id="animal-modal-title">Hayvan Düzenle</h2>
+        <button class="icon-btn" data-close-modal="animal-modal">✕</button>
+      </div>
+      <form id="animal-form" class="form-grid">
+        <input type="hidden" id="af-id" />
+        <label>
+          Hayvan Adı *
+          <input type="text" id="af-name" required placeholder="Örn: Sarı Kız" />
+        </label>
+        <label>
+          Küpe No
+          <input type="text" id="af-tag" placeholder="Örn: TR-SIM-004" />
+        </label>
+        <label>
+          Tür *
+          <select id="af-species" required>
+            <option value="sigir">Sığır (İnek / Buzağı)</option>
+            <option value="keci">Keçi (Anaç / Oğlak)</option>
+          </select>
+        </label>
+        <label>
+          Irk *
+          <select id="af-breed" required>
+            <option value="Simental">Simental</option>
+            <option value="Montofon">Montofon</option>
+            <option value="Keçi">Keçi</option>
+            <option value="Diğer">Diğer</option>
+          </select>
+        </label>
+        <label>
+          Yaş Grubu *
+          <select id="af-stage" required>
+            <option value="yetiskin">Yetişkin</option>
+            <option value="yavru">Yavru (Buzağı / Oğlak)</option>
+          </select>
+        </label>
+        <label>
+          Cinsiyet *
+          <select id="af-gender" required>
+            <option value="disi">Dişi</option>
+            <option value="erkek">Erkek</option>
+          </select>
+        </label>
+        <label>
+          Doğum Tarihi *
+          <input type="date" id="af-birthdate" required />
+        </label>
+        <label>
+          Canlı Ağırlık (kg) *
+          <input type="number" id="af-weight" min="1" max="1200" step="0.5" required />
+        </label>
+        <label>
+          Durum *
+          <select id="af-status" required>
+            <option value="sagmal">Sağmal (Süt Veren)</option>
+            <option value="emziren">Emziren</option>
+            <option value="gebe">Gebe / Kuru Dönem</option>
+            <option value="kuru">Kuru Dönem</option>
+            <option value="buyume">Büyüme / Yavru</option>
+          </select>
+        </label>
+        <label>
+          Günlük Süt Verimi (L)
+          <input type="number" id="af-yield" min="0" max="60" step="0.1" value="0" />
+        </label>
+        <label class="full-span">
+          Notlar
+          <textarea id="af-notes" rows="2" placeholder="Örn: İkinci laktasyon, sakin huylu..."></textarea>
+        </label>
+        <div class="modal-footer full-span">
+          <button type="button" class="btn btn-danger-outline" id="btn-delete-animal" hidden>Hayvanı Sil</button>
+          <div class="spacer"></div>
+          <button type="button" class="btn btn-ghost" data-close-modal="animal-modal">İptal</button>
+          <button type="submit" class="btn btn-primary">Kaydet</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: Aşı Yapıldı İşaretle -->
+  <div class="modal-backdrop" id="vaccine-modal" hidden>
+    <div class="modal">
+      <div class="modal-header">
+        <h2 id="vaccine-modal-title">Aşı Kaydı</h2>
+        <button class="icon-btn" data-close-modal="vaccine-modal">✕</button>
+      </div>
+      <form id="vaccine-form" class="form-grid">
+        <input type="hidden" id="vf-key" />
+        <div class="full-span info-strip" id="vf-summary"></div>
+        <label class="full-span">
+          Uygulama Tarihi *
+          <input type="date" id="vf-date" required />
+        </label>
+        <label class="full-span">
+          Veteriner / Doz / Parti Notu
+          <textarea id="vf-note" rows="3" placeholder="Örn: İlçe Tarım veterineri tarafından uygulandı, yan etki görülmedi."></textarea>
+        </label>
+        <div class="modal-footer full-span">
+          <button type="button" class="btn btn-danger-outline" id="btn-undo-vaccine" hidden>Kaydı Geri Al</button>
+          <div class="spacer"></div>
+          <button type="button" class="btn btn-ghost" data-close-modal="vaccine-modal">İptal</button>
+          <button type="submit" class="btn btn-primary">Yapıldı Olarak Kaydet</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: Hastalık Detay -->
+  <div class="modal-backdrop" id="disease-modal" hidden>
+    <div class="modal modal-lg">
+      <div class="modal-header">
+        <div id="disease-modal-header"></div>
+        <button class="icon-btn" data-close-modal="disease-modal">✕</button>
+      </div>
+      <div id="disease-modal-body" class="disease-detail-body"></div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-primary" data-close-modal="disease-modal">Kapat</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Mobil Alt Gezinme Çubuğu -->
+  <nav class="mobile-bottom-nav no-print" aria-label="Alt menü">
+    <button class="bnav-item active" data-tab="dashboard">
+      <span class="bnav-icon">🏠</span>
+      <span class="bnav-label">Özet</span>
+    </button>
+    <button class="bnav-item" data-tab="animals">
+      <span class="bnav-icon">🐮</span>
+      <span class="bnav-label">Sürü</span>
+    </button>
+    <button class="bnav-item" data-tab="feeding">
+      <span class="bnav-icon">🌾</span>
+      <span class="bnav-label">Yem/Süt</span>
+    </button>
+    <button class="bnav-item" data-tab="vaccines">
+      <span class="bnav-icon">💉</span>
+      <span class="bnav-label">Aşı</span>
+      <span class="bnav-badge" id="bnav-badge-vaccines" hidden>0</span>
+    </button>
+    <button class="bnav-item" data-tab="care">
+      <span class="bnav-icon">✅</span>
+      <span class="bnav-label">Bakım</span>
+    </button>
+    <button class="bnav-item" data-tab="diseases">
+      <span class="bnav-icon">🔎</span>
+      <span class="bnav-label">Ara</span>
+    </button>
+  </nav>
+
+  <!-- Toast bildirim alanı -->
+  <div class="toast-container" id="toast-container"></div>
+
+  <script src="data.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
